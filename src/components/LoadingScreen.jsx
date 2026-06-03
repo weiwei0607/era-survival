@@ -1,4 +1,4 @@
-export default function LoadingScreen({ faction, error, onRetry }) {
+export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry }) {
   if (error) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
@@ -17,15 +17,22 @@ export default function LoadingScreen({ faction, error, onRetry }) {
     );
   }
 
+  const isFirst = eventIndex === 0;
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
       <div className="text-center">
-        <div className="text-5xl mb-6 animate-pulse-soft">⚔️</div>
-        <p className="text-[#c9a84c] font-bold text-lg mb-2">正在生成劇情</p>
-        <p className="text-xs text-[#6b5e50] mb-1">
-          以 <span className="text-[#a89880]">{faction?.name}</span> 身份穿越至
+        <div className="text-5xl mb-6 animate-pulse-soft">{isFirst ? '⚔️' : '📜'}</div>
+        <p className="text-[#c9a84c] font-bold text-lg mb-2">
+          {isFirst ? '正在生成劇情' : '歷史正在改寫'}
         </p>
-        <p className="text-xs text-[#6b5e50]">1900年 義和團之亂</p>
+        <p className="text-xs text-[#6b5e50] mb-1">
+          {isFirst
+            ? <>以 <span className="text-[#a89880]">{faction?.name}</span> 身份穿越至</>
+            : <>根據你的選擇，生成第 <span className="text-[#a89880]">{eventIndex + 1}</span> 個事件</>
+          }
+        </p>
+        {isFirst && <p className="text-xs text-[#6b5e50]">1900年 義和團之亂</p>}
         <div className="flex gap-1.5 justify-center mt-8">
           {[0, 1, 2].map(i => (
             <div

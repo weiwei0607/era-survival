@@ -7,68 +7,92 @@ import LoadingScreen from './components/LoadingScreen.jsx';
 import { createGameState, applyChoice } from './engine/gameEngine.js';
 import { EVENTS as STATIC_EVENTS } from './eras/1900/events.js';
 import { ERA_NAME } from './eras/1900/config.js';
-import { getGroqKey, generateEvents } from './utils/groq.js';
+import { getGroqKey, generateNextEvent } from './utils/groq.js';
+
+const TOTAL_EVENTS = 5;
 
 export default function App() {
   const [screen, setScreen] = useState('era'); // era | faction | loading | event | outcome
   const [selectedFaction, setSelectedFaction] = useState(null);
   const [gameState, setGameState] = useState(null);
-  const [events, setEvents] = useState(STATIC_EVENTS);
+  const [currentEvent, setCurrentEvent] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [pendingChoice, setPendingChoice] = useState(null); // choice waiting for next event
 
-  const handleSelectEra = useCallback(() => {
-    setScreen('faction');
-  }, []);
+  const aiMode = !!getGroqKey();
 
-  const startGame = useCallback(async (faction) => {
-    setSelectedFaction(faction);
+  async function loadEvent(faction, eventIndex, history) {
     setLoadError(null);
+    setScreen('loading');
+    try {
+      const event = await generateNextEvent({ faction, eraName: ERA_NAME, history, eventIndex });
+      setCurrentEvent(event);
+      setScreen('event');
+    } catch (err) {
+      setLoadError(err.message);
+    }
+  }
 
-    if (getGroqKey()) {
-      setScreen('loading');
-      try {
-        const aiEvents = await generateEvents(faction, ERA_NAME);
-        setEvents(aiEvents);
-        setGameState(createGameState('1900', faction));
-        setScreen('event');
-      } catch (err) {
-        setLoadError(err.message);
-      }
+  const handleSelectEra = useCallback(() => setScreen('faction'), []);
+
+  const handleSelectFaction = useCallback(async (faction) => {
+    setSelectedFaction(faction);
+    const gs = createGameState('1900', faction);
+    setGameState(gs);
+    setPendingChoice(null);
+
+    if (aiMode) {
+      await loadEvent(faction, 0, []);
     } else {
-      setEvents(STATIC_EVENTS);
-      setGameState(createGameState('1900', faction));
+      setCurrentEvent(STATIC_EVENTS[0]);
       setScreen('event');
     }
-  }, []);
+  }, [aiMode]);
 
-  const handleRetry = useCallback(() => {
-    if (selectedFaction) startGame(selectedFaction);
-  }, [selectedFaction, startGame]);
+  const handleChoose = useCallback(async (choice) => {
+    const nextGs = applyChoice(gameState, choice);
+    setGameState(nextGs);
 
-  const handleChoose = useCallback((choice) => {
-    setGameState(prev => {
-      const next = applyChoice(prev, choice);
-      if (next.ended) {
-        setTimeout(() => setScreen('outcome'), 800);
-      }
-      return next;
-    });
-  }, []);
+    if (nextGs.ended) {
+      setTimeout(() => setScreen('outcome'), 800);
+      return;
+    }
 
-  const handleRestart = useCallback(() => {
-    if (selectedFaction) startGame(selectedFaction);
-  }, [selectedFaction, startGame]);
+    const nextIndex = nextGs.currentEventIndex;
+
+    if (aiMode) {
+      await loadEvent(selectedFaction, nextIndex, nextGs.history);
+    } else {
+      setCurrentEvent(STATIC_EVENTS[nextIndex]);
+    }
+  }, [gameState, aiMode, selectedFaction]);
+
+  const handleRetry = useCallback(async () => {
+    if (!gameState || !selectedFaction) return;
+    await loadEvent(selectedFaction, gameState.currentEventIndex, gameState.history);
+  }, [gameState, selectedFaction]);
+
+  const handleRestart = useCallback(async () => {
+    if (!selectedFaction) return;
+    const gs = createGameState('1900', selectedFaction);
+    setGameState(gs);
+    setPendingChoice(null);
+    if (aiMode) {
+      await loadEvent(selectedFaction, 0, []);
+    } else {
+      setCurrentEvent(STATIC_EVENTS[0]);
+      setScreen('event');
+    }
+  }, [selectedFaction, aiMode]);
 
   const handleBackToEra = useCallback(() => {
     setScreen('faction');
     setSelectedFaction(null);
     setGameState(null);
-    setEvents(STATIC_EVENTS);
+    setCurrentEvent(null);
   }, []);
 
-  const handleBackToEraFromSelect = useCallback(() => {
-    setScreen('era');
-  }, []);
+  const handleBackToEraFromSelect = useCallback(() => setScreen('era'), []);
 
   return (
     <div className="min-h-screen bg-[#1a1410]">
@@ -78,7 +102,7 @@ export default function App() {
 
       {screen === 'faction' && (
         <FactionSelect
-          onSelect={startGame}
+          onSelect={handleSelectFaction}
           onBack={handleBackToEraFromSelect}
         />
       )}
@@ -86,14 +110,15 @@ export default function App() {
       {screen === 'loading' && (
         <LoadingScreen
           faction={selectedFaction}
+          eventIndex={gameState?.currentEventIndex ?? 0}
           error={loadError}
           onRetry={handleRetry}
         />
       )}
 
-      {screen === 'event' && gameState && !gameState.ended && (
+      {screen === 'event' && gameState && currentEvent && !gameState.ended && (
         <EventCard
-          event={events[gameState.currentEventIndex]}
+          event={currentEvent}
           eventIndex={gameState.currentEventIndex}
           gameState={gameState}
           onChoose={handleChoose}
