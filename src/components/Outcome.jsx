@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import StatsBar from './StatsBar.jsx';
 import { getDeathText, getEndingText } from '../engine/gameEngine.js';
 
@@ -8,23 +9,39 @@ export default function Outcome({ gameState, onRestart, onBackToEra }) {
   const isDefeat = result === 'defeat';
   const isVictory = result === 'victory';
 
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'r' || e.key === 'R') {
+        onRestart();
+      } else if (e.key === 'b' || e.key === 'B') {
+        onBackToEra();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onRestart, onBackToEra]);
+
   return (
     <div className="min-h-screen p-6 animate-fade-in">
       <div className="max-w-sm mx-auto">
         {/* Result Banner */}
-        <div className={`text-center p-6 rounded-2xl mb-6 border ${
-          isVictory
-            ? 'bg-[#6a6]/10 border-[#6a6]/30'
-            : isDefeat
-            ? 'bg-[#c44]/10 border-[#c44]/30'
-            : 'bg-[#c9a84c]/10 border-[#c9a84c]/30'
-        }`}>
+        <div
+          className={`text-center p-6 rounded-2xl mb-6 border ${
+            isVictory
+              ? 'bg-[#6a6]/10 border-[#6a6]/30'
+              : isDefeat
+              ? 'bg-[#c44]/10 border-[#c44]/30'
+              : 'bg-[#c9a84c]/10 border-[#c9a84c]/30'
+          }`}
+        >
           <div className={`text-5xl mb-3 ${isVictory ? '' : isDefeat ? 'animate-shake' : ''}`}>
             {isVictory ? '👑' : isDefeat ? '💀' : '🏛️'}
           </div>
-          <h2 className={`text-2xl font-black mb-2 ${
-            isVictory ? 'text-[#6a6]' : isDefeat ? 'text-[#c44]' : 'text-[#c9a84c]'
-          }`}>
+          <h2
+            className={`text-2xl font-black mb-2 ${
+              isVictory ? 'text-[#6a6]' : isDefeat ? 'text-[#c44]' : 'text-[#c9a84c]'
+            }`}
+          >
             {ending.title}
           </h2>
           <p className="text-sm text-[#a89880] leading-relaxed">{ending.desc}</p>
@@ -77,17 +94,22 @@ export default function Outcome({ gameState, onRestart, onBackToEra }) {
         <div className="space-y-2.5">
           <button
             onClick={onRestart}
-            className="w-full py-3.5 rounded-xl bg-[#c9a84c] text-[#1a1410] font-bold text-sm hover:brightness-110 transition-all"
+            className="w-full py-3.5 rounded-xl bg-[#c9a84c] text-[#1a1410] font-bold text-sm hover:brightness-110 transition-all active:scale-[0.98]"
           >
             再玩一次（同陣營）
           </button>
           <button
             onClick={onBackToEra}
-            className="w-full py-3.5 rounded-xl bg-[#251e18] border border-[#3d3228] text-[#a89880] font-bold text-sm hover:border-[#a89880] transition-all"
+            className="w-full py-3.5 rounded-xl bg-[#251e18] border border-[#3d3228] text-[#a89880] font-bold text-sm hover:border-[#a89880] transition-all active:scale-[0.98]"
           >
             選擇其他陣營
           </button>
         </div>
+
+        {/* Keyboard hints */}
+        <p className="mt-4 text-center text-[10px] text-[#6b5e50]">
+          <span className="text-[#a89880]">R</span> 再玩一次 · <span className="text-[#a89880]">B</span> 選擇其他陣營
+        </p>
       </div>
     </div>
   );

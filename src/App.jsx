@@ -1,110 +1,217 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import EraSelect from './components/EraSelect.jsx';
 import FactionSelect from './components/FactionSelect.jsx';
 import EventCard from './components/EventCard.jsx';
 import Outcome from './components/Outcome.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
 import { createGameState, applyChoice } from './engine/gameEngine.js';
-import { EVENTS as STATIC_EVENTS } from './eras/1900/events.js';
 import { ERA_NAME } from './eras/1900/config.js';
 import { getGroqKey, generateNextEvent } from './utils/groq.js';
+import { saveGameState, loadGameState, clearGameState } from './utils/saveState.js';
 
 const TOTAL_EVENTS = 5;
 
+let staticEventsPromise = null;
+
+async function loadStaticEvents() {
+  if (!staticEventsPromise) {
+    staticEventsPromise = import('./eras/1900/events.js')
+      .then((m) => m.EVENTS)
+      .catch(() => null);
+  }
+  return staticEventsPromise;
+}
+
+function isValidEvent(event) {
+  return (
+    event &&
+    typeof event === 'object' &&
+    typeof event.title === 'string' &&
+    typeof event.desc === 'string' &&
+    Array.isArray(event.choices) &&
+    event.choices.length > 0 &&
+    event.choices.every(
+      (c) => typeof c.label === 'string' && c.label.length > 0 && typeof c.delta === 'object'
+    )
+  );
+}
+
+const initialState = (() => {
+  const saved = loadGameState();
+  if (saved) {
+    let restoredScreen = saved.screen;
+    if (restoredScreen === 'loading' || (restoredScreen === 'event' && !saved.currentEvent)) {
+      restoredScreen = saved.currentEvent ? 'event' : 'faction';
+    }
+    return {
+      screen: restoredScreen,
+      selectedFaction: saved.selectedFaction,
+      gameState: saved.gameState,
+      currentEvent: saved.currentEvent,
+    };
+  }
+  return { screen: 'era', selectedFaction: null, gameState: null, currentEvent: null };
+})();
+
 export default function App() {
-  const [screen, setScreen] = useState('era'); // era | faction | loading | event | outcome
-  const [selectedFaction, setSelectedFaction] = useState(null);
-  const [gameState, setGameState] = useState(null);
-  const [currentEvent, setCurrentEvent] = useState(null);
+  const [screen, setScreen] = useState(initialState.screen);
+  const [selectedFaction, setSelectedFaction] = useState(initialState.selectedFaction);
+  const [gameState, setGameState] = useState(initialState.gameState);
+  const [currentEvent, setCurrentEvent] = useState(initialState.currentEvent);
   const [loadError, setLoadError] = useState(null);
-  const [pendingChoice, setPendingChoice] = useState(null); // choice waiting for next event
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved | error
 
   const aiMode = !!getGroqKey();
 
-  async function loadEvent(faction, eventIndex, history) {
-    setLoadError(null);
-    setScreen('loading');
-    try {
-      const event = await generateNextEvent({ faction, eraName: ERA_NAME, history, eventIndex });
-      setCurrentEvent(event);
-      setScreen('event');
-    } catch (err) {
-      setLoadError(err.message);
-    }
-  }
-
-  const handleSelectEra = useCallback(() => setScreen('faction'), []);
-
-  const handleSelectFaction = useCallback(async (faction) => {
-    setSelectedFaction(faction);
-    const gs = createGameState('1900', faction);
-    setGameState(gs);
-    setPendingChoice(null);
-
-    if (aiMode) {
-      await loadEvent(faction, 0, []);
-    } else {
-      setCurrentEvent(STATIC_EVENTS[0]);
-      setScreen('event');
-    }
-  }, [aiMode]);
-
-  const handleChoose = useCallback(async (choice) => {
-    const nextGs = applyChoice(gameState, choice);
-    setGameState(nextGs);
-
-    if (nextGs.ended) {
-      setTimeout(() => setScreen('outcome'), 800);
+  // Auto-save with debounce
+  useEffect(() => {
+    if (!gameState || screen === 'loading') {
+      setSaveStatus('idle');
       return;
     }
+    setSaveStatus('saving');
+    saveGameState({ screen, selectedFaction, gameState, currentEvent });
 
-    const nextIndex = nextGs.currentEventIndex;
+    const savedTimer = setTimeout(() => setSaveStatus('saved'), 300);
+    const idleTimer = setTimeout(() => setSaveStatus('idle'), 1800);
 
-    if (aiMode) {
-      await loadEvent(selectedFaction, nextIndex, nextGs.history);
-    } else {
-      setCurrentEvent(STATIC_EVENTS[nextIndex]);
-    }
-  }, [gameState, aiMode, selectedFaction]);
+    return () => {
+      clearTimeout(savedTimer);
+      clearTimeout(idleTimer);
+    };
+  }, [gameState, screen, selectedFaction, currentEvent]);
+
+  const loadEvent = useCallback(
+    async (faction, eventIndex, history) => {
+      setLoadError(null);
+      setScreen('loading');
+      try {
+        if (!aiMode) {
+          const events = await loadStaticEvents();
+          if (!events || !events[eventIndex]) {
+            throw new Error('無法載入劇情資料，請重新開始遊戲');
+          }
+          const ev = events[eventIndex];
+          if (!isValidEvent(ev)) {
+            throw new Error('劇情資料格式錯誤，請重新開始遊戲');
+          }
+          setCurrentEvent(ev);
+          setScreen('event');
+          return;
+        }
+
+        const ev = await generateNextEvent({
+          faction,
+          eraName: ERA_NAME,
+          history,
+          eventIndex,
+        });
+        if (!isValidEvent(ev)) {
+          throw new Error('AI 回應格式錯誤，請重試');
+        }
+        setCurrentEvent(ev);
+        setScreen('event');
+      } catch (err) {
+        setLoadError(err.message);
+      }
+    },
+    [aiMode]
+  );
+
+  const handleSelectEra = useCallback(() => {
+    clearGameState();
+    setScreen('faction');
+  }, []);
+
+  const handleSelectFaction = useCallback(
+    async (faction) => {
+      setSelectedFaction(faction);
+      const gs = createGameState('1900', faction);
+      setGameState(gs);
+      setIsTransitioning(false);
+      setCurrentEvent(null);
+      await loadEvent(faction, 0, []);
+    },
+    [loadEvent]
+  );
+
+  const handleChoose = useCallback(
+    async (choice) => {
+      if (isTransitioning || !gameState) return;
+      setIsTransitioning(true);
+      try {
+        const nextGs = applyChoice(gameState, choice);
+        setGameState(nextGs);
+
+        if (nextGs.ended) {
+          await new Promise((r) => setTimeout(r, 800));
+          setScreen('outcome');
+          return;
+        }
+
+        const nextIndex = nextGs.currentEventIndex;
+        await loadEvent(selectedFaction, nextIndex, nextGs.history);
+      } finally {
+        setIsTransitioning(false);
+      }
+    },
+    [gameState, selectedFaction, isTransitioning, loadEvent]
+  );
 
   const handleRetry = useCallback(async () => {
     if (!gameState || !selectedFaction) return;
     await loadEvent(selectedFaction, gameState.currentEventIndex, gameState.history);
-  }, [gameState, selectedFaction]);
+  }, [gameState, selectedFaction, loadEvent]);
 
   const handleRestart = useCallback(async () => {
     if (!selectedFaction) return;
     const gs = createGameState('1900', selectedFaction);
     setGameState(gs);
-    setPendingChoice(null);
-    if (aiMode) {
-      await loadEvent(selectedFaction, 0, []);
-    } else {
-      setCurrentEvent(STATIC_EVENTS[0]);
-      setScreen('event');
-    }
-  }, [selectedFaction, aiMode]);
+    setIsTransitioning(false);
+    setCurrentEvent(null);
+    await loadEvent(selectedFaction, 0, []);
+  }, [selectedFaction, loadEvent]);
 
   const handleBackToEra = useCallback(() => {
     setScreen('faction');
     setSelectedFaction(null);
     setGameState(null);
     setCurrentEvent(null);
+    clearGameState();
   }, []);
 
-  const handleBackToEraFromSelect = useCallback(() => setScreen('era'), []);
+  const handleBackToEraFromSelect = useCallback(() => {
+    setScreen('era');
+    clearGameState();
+  }, []);
 
   return (
-    <div className="min-h-screen bg-[#1a1410]">
-      {screen === 'era' && (
-        <EraSelect onSelect={handleSelectEra} />
-      )}
+    <div className="min-h-screen bg-[#1a1410] relative">
+      {/* Save indicator */}
+      <div
+        className={`fixed top-3 right-3 z-50 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all duration-300 ${
+          saveStatus === 'saving'
+            ? 'bg-[#c9a84c]/20 text-[#c9a84c] opacity-100'
+            : saveStatus === 'saved'
+            ? 'bg-[#6a6]/20 text-[#6a6] opacity-100'
+            : saveStatus === 'error'
+            ? 'bg-[#c44]/20 text-[#c44] opacity-100'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        {saveStatus === 'saving' && (
+          <span className="w-1.5 h-1.5 rounded-full bg-[#c9a84c] animate-pulse" />
+        )}
+        {saveStatus === 'saving' && '儲存中...'}
+        {saveStatus === 'saved' && '已儲存'}
+        {saveStatus === 'error' && '儲存失敗'}
+      </div>
+
+      {screen === 'era' && <EraSelect onSelect={handleSelectEra} />}
 
       {screen === 'faction' && (
-        <FactionSelect
-          onSelect={handleSelectFaction}
-          onBack={handleBackToEraFromSelect}
-        />
+        <FactionSelect onSelect={handleSelectFaction} onBack={handleBackToEraFromSelect} />
       )}
 
       {screen === 'loading' && (
@@ -113,6 +220,7 @@ export default function App() {
           eventIndex={gameState?.currentEventIndex ?? 0}
           error={loadError}
           onRetry={handleRetry}
+          mode={aiMode ? 'ai' : 'static'}
         />
       )}
 
@@ -122,6 +230,7 @@ export default function App() {
           eventIndex={gameState.currentEventIndex}
           gameState={gameState}
           onChoose={handleChoose}
+          isLoading={isTransitioning}
         />
       )}
 

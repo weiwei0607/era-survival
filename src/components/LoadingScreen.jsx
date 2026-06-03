@@ -1,4 +1,4 @@
-export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry }) {
+export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry, mode = 'static' }) {
   if (error) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
@@ -19,22 +19,37 @@ export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry 
 
   const isFirst = eventIndex === 0;
 
+  const title = isFirst
+    ? mode === 'ai'
+      ? '正在生成劇情'
+      : '正在載入劇情'
+    : mode === 'ai'
+    ? '歷史正在改寫'
+    : '載入下一章';
+
+  const subtitle = isFirst
+    ? (
+      <>
+        以 <span className="text-[#a89880]">{faction?.name}</span> 身份穿越至
+      </>
+    )
+    : (
+      <>
+        {mode === 'ai' ? '根據你的選擇，生成第' : '準備第'}
+        <span className="text-[#a89880]"> {eventIndex + 1} </span>
+        {mode === 'ai' ? '個事件' : '個歷史事件'}
+      </>
+    );
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
       <div className="text-center">
         <div className="text-5xl mb-6 animate-pulse-soft">{isFirst ? '⚔️' : '📜'}</div>
-        <p className="text-[#c9a84c] font-bold text-lg mb-2">
-          {isFirst ? '正在生成劇情' : '歷史正在改寫'}
-        </p>
-        <p className="text-xs text-[#6b5e50] mb-1">
-          {isFirst
-            ? <>以 <span className="text-[#a89880]">{faction?.name}</span> 身份穿越至</>
-            : <>根據你的選擇，生成第 <span className="text-[#a89880]">{eventIndex + 1}</span> 個事件</>
-          }
-        </p>
+        <p className="text-[#c9a84c] font-bold text-lg mb-2">{title}</p>
+        <p className="text-xs text-[#6b5e50] mb-1">{subtitle}</p>
         {isFirst && <p className="text-xs text-[#6b5e50]">1900年 義和團之亂</p>}
         <div className="flex gap-1.5 justify-center mt-8">
-          {[0, 1, 2].map(i => (
+          {[0, 1, 2].map((i) => (
             <div
               key={i}
               className="w-1.5 h-1.5 rounded-full bg-[#c9a84c]"

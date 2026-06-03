@@ -1,7 +1,22 @@
+import { useEffect } from 'react';
 import StatsBar from './StatsBar.jsx';
 
-export default function EventCard({ event, eventIndex, gameState, onChoose }) {
+export default function EventCard({ event, eventIndex, gameState, onChoose, isLoading }) {
   const { stats, faction } = gameState;
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (isLoading) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= event.choices.length) {
+        e.preventDefault();
+        onChoose(event.choices[num - 1]);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [event, onChoose, isLoading]);
 
   return (
     <div className="min-h-screen p-6 animate-fade-in">
@@ -40,8 +55,9 @@ export default function EventCard({ event, eventIndex, gameState, onChoose }) {
           {event.choices.map((c, i) => (
             <button
               key={i}
+              disabled={isLoading}
               onClick={() => onChoose(c)}
-              className="w-full p-4 rounded-xl bg-[#251e18] border border-[#3d3228] text-left hover:border-[#c9a84c]/50 hover:bg-[#2d2420] transition-all group"
+              className="w-full p-4 rounded-xl bg-[#251e18] border border-[#3d3228] text-left hover:border-[#c9a84c]/50 hover:bg-[#2d2420] transition-all group disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
             >
               <div className="flex items-start gap-3">
                 <span className="w-6 h-6 rounded-full bg-[#3d3228] text-[#a89880] text-xs font-bold flex items-center justify-center shrink-0 group-hover:bg-[#c9a84c] group-hover:text-[#1a1410] transition-colors">
@@ -71,6 +87,11 @@ export default function EventCard({ event, eventIndex, gameState, onChoose }) {
             </button>
           ))}
         </div>
+
+        {/* Keyboard hint */}
+        <p className="mt-4 text-center text-[10px] text-[#6b5e50]">
+          按鍵盤 <span className="text-[#a89880]">1‑5</span> 快速選擇
+        </p>
       </div>
     </div>
   );
