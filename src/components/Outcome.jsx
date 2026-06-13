@@ -9,77 +9,82 @@ export default function Outcome({ gameState, onRestart, onBackToEra }) {
   const isDefeat = result === 'defeat';
   const isVictory = result === 'victory';
 
+  const accentColor = isVictory ? '#5a9e5a' : isDefeat ? '#c44444' : '#d4a94e';
+  const accentDim = isVictory ? 'rgba(90,158,90,0.12)' : isDefeat ? 'rgba(196,68,68,0.12)' : 'rgba(212,169,78,0.12)';
+  const accentBorder = isVictory ? 'rgba(90,158,90,0.3)' : isDefeat ? 'rgba(196,68,68,0.3)' : 'rgba(212,169,78,0.3)';
+
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'r' || e.key === 'R') {
-        onRestart();
-      } else if (e.key === 'b' || e.key === 'B') {
-        onBackToEra();
-      }
+      if (e.key === 'r' || e.key === 'R') onRestart();
+      else if (e.key === 'b' || e.key === 'B') onBackToEra();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onRestart, onBackToEra]);
 
   return (
-    <div className="min-h-screen p-6 animate-fade-in">
+    <div className="min-h-screen p-5 animate-fade-in">
       <div className="max-w-sm mx-auto">
-        {/* Result Banner */}
-        <div
-          className={`text-center p-6 rounded-2xl mb-6 border ${
-            isVictory
-              ? 'bg-[#6a6]/10 border-[#6a6]/30'
-              : isDefeat
-              ? 'bg-[#c44]/10 border-[#c44]/30'
-              : 'bg-[#c9a84c]/10 border-[#c9a84c]/30'
-          }`}
-        >
-          <div className={`text-5xl mb-3 ${isVictory ? '' : isDefeat ? 'animate-shake' : ''}`}>
+
+        {/* Result banner */}
+        <div className="text-center p-6 rounded-2xl mb-6 relative overflow-hidden"
+          style={{ background: accentDim, border: `1px solid ${accentBorder}`, boxShadow: `0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 ${accentBorder}` }}>
+          {/* Subtle top line */}
+          <div className="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl"
+            style={{ background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)` }} />
+
+          <div className={`text-5xl mb-4 ${isDefeat ? 'animate-shake' : 'animate-float'}`}>
             {isVictory ? '👑' : isDefeat ? '💀' : '🏛️'}
           </div>
-          <h2
-            className={`text-2xl font-black mb-2 ${
-              isVictory ? 'text-[#6a6]' : isDefeat ? 'text-[#c44]' : 'text-[#c9a84c]'
-            }`}
-          >
+          <h2 className="text-2xl font-black mb-2" style={{ color: accentColor, textShadow: `0 0 16px ${accentColor}60` }}>
             {ending.title}
           </h2>
-          <p className="text-sm text-[#a89880] leading-relaxed">{ending.desc}</p>
+          <p className="text-sm text-[#a89272] leading-relaxed">{ending.desc}</p>
 
           {isDefeat && deadStat && (
-            <p className="mt-3 text-xs text-[#c44] bg-[#c44]/10 rounded-lg py-2 px-3">
+            <p className="mt-4 text-xs py-2 px-3 rounded-lg"
+              style={{ background: 'rgba(196,68,68,0.12)', color: '#c44444', border: '1px solid rgba(196,68,68,0.25)' }}>
               死因：{getDeathText(deadStat)}
             </p>
           )}
         </div>
 
-        {/* Final Stats */}
+        {/* Final stats */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold text-[#6b5e50] uppercase tracking-wider mb-3">最終數值</h3>
+          <div className="flex items-center gap-2 mb-3">
+            <div className="h-px flex-1" style={{ background: 'linear-gradient(to right, transparent, #3a2e22)' }} />
+            <span className="text-[10px] font-bold text-[#6b5840] tracking-widest uppercase">最終數值</span>
+            <div className="h-px flex-1" style={{ background: 'linear-gradient(to left, transparent, #3a2e22)' }} />
+          </div>
           <StatsBar stats={stats} />
         </div>
 
-        {/* History */}
+        {/* History timeline */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold text-[#6b5e50] uppercase tracking-wider mb-3">歷程回顧</h3>
+          <div className="flex items-center gap-2 mb-3">
+            <div className="h-px flex-1" style={{ background: 'linear-gradient(to right, transparent, #3a2e22)' }} />
+            <span className="text-[10px] font-bold text-[#6b5840] tracking-widest uppercase">歷程回顧</span>
+            <div className="h-px flex-1" style={{ background: 'linear-gradient(to left, transparent, #3a2e22)' }} />
+          </div>
           <div className="space-y-2">
             {history.map((h, i) => (
-              <div key={i} className="p-3 rounded-xl bg-[#251e18] border border-[#3d3228]">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-[#a89880]">事件 {i + 1}</span>
-                  <span className="text-xs text-[#c9a84c]">{h.choiceLabel}</span>
+              <div key={i} className="p-3 rounded-xl animate-fade-in"
+                style={{ background: '#1e1812', border: '1px solid #3a2e22', animationDelay: `${i * 0.08}s` }}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-bold tracking-wider text-[#6b5840] uppercase">事件 {i + 1}</span>
+                  <span className="text-xs font-bold" style={{ color: '#d4a94e' }}>「{h.choiceLabel}」</span>
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {Object.entries(h.delta).map(([k, v]) => {
                     if (v === 0) return null;
                     const isPos = v > 0;
                     return (
-                      <span
-                        key={k}
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                          isPos ? 'bg-[#6a6]/20 text-[#6a6]' : 'bg-[#c44]/20 text-[#c44]'
-                        }`}
-                      >
+                      <span key={k} className="text-[10px] px-1.5 py-0.5 rounded font-bold"
+                        style={{
+                          background: isPos ? 'rgba(90,158,90,0.18)' : 'rgba(196,68,68,0.18)',
+                          color: isPos ? '#5a9e5a' : '#c44444',
+                          border: `1px solid ${isPos ? 'rgba(90,158,90,0.3)' : 'rgba(196,68,68,0.3)'}`,
+                        }}>
                         {k} {isPos ? '+' : ''}{v}
                       </span>
                     );
@@ -92,23 +97,22 @@ export default function Outcome({ gameState, onRestart, onBackToEra }) {
 
         {/* Actions */}
         <div className="space-y-2.5">
-          <button
-            onClick={onRestart}
-            className="w-full py-3.5 rounded-xl bg-[#c9a84c] text-[#1a1410] font-bold text-sm hover:brightness-110 transition-all active:scale-[0.98]"
-          >
+          <button onClick={onRestart}
+            className="w-full py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.98] hover:brightness-110"
+            style={{ background: 'linear-gradient(135deg, #d4a94e, #b8882a)', color: '#15110d', boxShadow: '0 4px 16px rgba(212,169,78,0.25)' }}>
             再玩一次（同陣營）
           </button>
-          <button
-            onClick={onBackToEra}
-            className="w-full py-3.5 rounded-xl bg-[#251e18] border border-[#3d3228] text-[#a89880] font-bold text-sm hover:border-[#a89880] transition-all active:scale-[0.98]"
-          >
+          <button onClick={onBackToEra}
+            className="w-full py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.98]"
+            style={{ background: '#1e1812', color: '#a89272', border: '1px solid #3a2e22' }}
+            onMouseEnter={e => e.currentTarget.style.borderColor = '#4d3e2e'}
+            onMouseLeave={e => e.currentTarget.style.borderColor = '#3a2e22'}>
             選擇其他陣營
           </button>
         </div>
 
-        {/* Keyboard hints */}
-        <p className="mt-4 text-center text-[10px] text-[#6b5e50]">
-          <span className="text-[#a89880]">R</span> 再玩一次 · <span className="text-[#a89880]">B</span> 選擇其他陣營
+        <p className="mt-4 text-center text-[10px] text-[#6b5840]">
+          <span className="text-[#a89272]">R</span> 再玩一次 · <span className="text-[#a89272]">B</span> 選擇其他陣營
         </p>
       </div>
     </div>

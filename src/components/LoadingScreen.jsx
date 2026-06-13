@@ -3,13 +3,12 @@ export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry,
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
         <div className="text-center max-w-xs">
-          <div className="text-4xl mb-4">⚠️</div>
-          <p className="text-[#c44] font-bold mb-2">生成失敗</p>
-          <p className="text-xs text-[#a89880] mb-6 leading-relaxed">{error}</p>
-          <button
-            onClick={onRetry}
-            className="px-6 py-2.5 rounded-xl bg-[#c9a84c] text-[#1a1410] font-bold text-sm hover:brightness-110 transition-all"
-          >
+          <div className="text-5xl mb-5">⚠️</div>
+          <p className="font-black mb-2" style={{ color: '#c44444' }}>生成失敗</p>
+          <p className="text-xs text-[#a89272] mb-6 leading-relaxed">{error}</p>
+          <button onClick={onRetry}
+            className="px-8 py-3 rounded-xl font-bold text-sm transition-all hover:brightness-110 active:scale-[0.98]"
+            style={{ background: 'linear-gradient(135deg, #d4a94e, #b8882a)', color: '#15110d', boxShadow: '0 4px 16px rgba(212,169,78,0.3)' }}>
             重試
           </button>
         </div>
@@ -18,43 +17,47 @@ export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry,
   }
 
   const isFirst = eventIndex === 0;
-
   const title = isFirst
-    ? mode === 'ai'
-      ? '正在生成劇情'
-      : '正在載入劇情'
-    : mode === 'ai'
-    ? '歷史正在改寫'
-    : '載入下一章';
-
-  const subtitle = isFirst
-    ? (
-      <>
-        以 <span className="text-[#a89880]">{faction?.name}</span> 身份穿越至
-      </>
-    )
-    : (
-      <>
-        {mode === 'ai' ? '根據你的選擇，生成第' : '準備第'}
-        <span className="text-[#a89880]"> {eventIndex + 1} </span>
-        {mode === 'ai' ? '個事件' : '個歷史事件'}
-      </>
-    );
+    ? (mode === 'ai' ? '正在生成劇情' : '正在載入劇情')
+    : (mode === 'ai' ? '歷史正在改寫' : '載入下一章');
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
-      <div className="text-center">
-        <div className="text-5xl mb-6 animate-pulse-soft">{isFirst ? '⚔️' : '📜'}</div>
-        <p className="text-[#c9a84c] font-bold text-lg mb-2">{title}</p>
-        <p className="text-xs text-[#6b5e50] mb-1">{subtitle}</p>
-        {isFirst && <p className="text-xs text-[#6b5e50]">1900年 義和團之亂</p>}
-        <div className="flex gap-1.5 justify-center mt-8">
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in relative overflow-hidden">
+      {/* Background glow */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
+        <div className="w-64 h-64 rounded-full opacity-5"
+          style={{ background: 'radial-gradient(circle, #d4a94e 0%, transparent 70%)', filter: 'blur(40px)' }} />
+      </div>
+
+      <div className="text-center relative z-10">
+        <div className="text-6xl mb-6 animate-float">{isFirst ? '⚔️' : '📜'}</div>
+
+        <p className="font-black text-lg mb-2 text-gold-glow">{title}</p>
+
+        {isFirst ? (
+          <div className="space-y-1">
+            <p className="text-xs text-[#6b5840]">
+              以 <span className="text-[#a89272] font-bold">{faction?.name}</span> 身份穿越至
+            </p>
+            <p className="text-xs text-[#6b5840]">1900年 義和團之亂</p>
+          </div>
+        ) : (
+          <p className="text-xs text-[#6b5840]">
+            {mode === 'ai' ? '根據你的選擇，生成第' : '準備第'}
+            <span className="text-[#a89272] font-bold"> {eventIndex + 1} </span>
+            個歷史事件
+          </p>
+        )}
+
+        {/* Animated dots */}
+        <div className="flex gap-2 justify-center mt-8">
           {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="w-1.5 h-1.5 rounded-full bg-[#c9a84c]"
-              style={{ animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }}
-            />
+            <div key={i} className="w-2 h-2 rounded-full"
+              style={{
+                background: '#d4a94e',
+                animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite`,
+                boxShadow: '0 0 6px rgba(212,169,78,0.5)',
+              }} />
           ))}
         </div>
       </div>
