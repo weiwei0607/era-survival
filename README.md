@@ -4,6 +4,8 @@
 
 靈感來自 Threads 上流行的選擇式敘事遊戲，做成可重玩的網頁 RPG。
 
+**線上試玩：** https://era-survival.vercel.app
+
 ---
 
 ## 玩法
