@@ -1,16 +1,36 @@
-export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry, mode = 'static' }) {
+import { useState } from 'react';
+
+export default function LoadingScreen({ faction, eventIndex = 0, error, onRetry, onGiveUpAi, mode = 'static' }) {
+  const [retrying, setRetrying] = useState(false);
+
   if (error) {
+    const handleRetry = async () => {
+      if (retrying) return;
+      setRetrying(true);
+      try {
+        await onRetry();
+      } finally {
+        setRetrying(false);
+      }
+    };
+
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in">
         <div className="text-center max-w-xs">
           <div className="text-5xl mb-5">⚠️</div>
           <p className="font-black mb-2" style={{ color: '#c44444' }}>生成失敗</p>
           <p className="text-xs text-[#a89272] mb-6 leading-relaxed">{error}</p>
-          <button onClick={onRetry}
-            className="px-8 py-3 rounded-xl font-bold text-sm transition-all hover:brightness-110 active:scale-[0.98]"
+          <button onClick={handleRetry} disabled={retrying}
+            className="px-8 py-3 rounded-xl font-bold text-sm transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
             style={{ background: 'linear-gradient(135deg, #d4a94e, #b8882a)', color: '#15110d', boxShadow: '0 4px 16px rgba(212,169,78,0.3)' }}>
-            重試
+            {retrying ? '重試中...' : '重試'}
           </button>
+          {mode === 'ai' && onGiveUpAi && (
+            <button onClick={onGiveUpAi}
+              className="block w-full mt-3 text-xs text-[#6b5840] hover:text-[#a89272] transition-colors underline">
+              改用預寫劇情繼續遊戲
+            </button>
+          )}
         </div>
       </div>
     );

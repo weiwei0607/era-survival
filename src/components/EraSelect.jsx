@@ -26,6 +26,7 @@ export default function EraSelect({ onSelect }) {
         onClick={() => setShowSettings(true)}
         className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-xl bg-[#261e17] border border-[#3a2e22] text-[#6b5840] hover:text-[#a89272] hover:border-[#4d3e2e] transition-all text-sm z-10"
         title="設定 Groq API Key"
+        aria-label="設定 Groq API Key"
       >
         ⚙
       </button>

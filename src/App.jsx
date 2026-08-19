@@ -6,7 +6,7 @@ import Outcome from './components/Outcome.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
 import { createGameState, applyChoice } from './engine/gameEngine.js';
 import { ERA_NAME } from './eras/1900/config.js';
-import { getGroqKey, generateNextEvent } from './utils/groq.js';
+import { getGroqKey, saveGroqKey, generateNextEvent } from './utils/groq.js';
 import { saveGameState, loadGameState, clearGameState } from './utils/saveState.js';
 
 const TOTAL_EVENTS = 5;
@@ -61,6 +61,7 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved | error
+  const [fallbackNotice, setFallbackNotice] = useState(false);
 
   const aiMode = !!getGroqKey();
 
@@ -113,6 +114,22 @@ export default function App() {
         setCurrentEvent(ev);
         setScreen('event');
       } catch (err) {
+        // AI 失敗時自動降級到內建靜態劇情，讓遊戲可以繼續，而不是卡在錯誤畫面
+        if (aiMode) {
+          try {
+            const events = await loadStaticEvents();
+            const ev = events && events[eventIndex];
+            if (ev && isValidEvent(ev)) {
+              setCurrentEvent(ev);
+              setScreen('event');
+              setFallbackNotice(true);
+              setTimeout(() => setFallbackNotice(false), 4000);
+              return;
+            }
+          } catch {
+            // 靜態備援也失敗，落回下方顯示錯誤
+          }
+        }
         setLoadError(err.message);
       }
     },
@@ -163,6 +180,25 @@ export default function App() {
     if (!gameState || !selectedFaction) return;
     await loadEvent(selectedFaction, gameState.currentEventIndex, gameState.history);
   }, [gameState, selectedFaction, loadEvent]);
+
+  const handleGiveUpAi = useCallback(async () => {
+    saveGroqKey('');
+    if (!gameState || !selectedFaction) return;
+    setLoadError(null);
+    setScreen('loading');
+    try {
+      const events = await loadStaticEvents();
+      const ev = events && events[gameState.currentEventIndex];
+      if (ev && isValidEvent(ev)) {
+        setCurrentEvent(ev);
+        setScreen('event');
+      } else {
+        setLoadError('無法載入劇情資料，請重新開始遊戲');
+      }
+    } catch {
+      setLoadError('無法載入劇情資料，請重新開始遊戲');
+    }
+  }, [gameState, selectedFaction]);
 
   const handleRestart = useCallback(async () => {
     if (!selectedFaction) return;
@@ -220,8 +256,15 @@ export default function App() {
           eventIndex={gameState?.currentEventIndex ?? 0}
           error={loadError}
           onRetry={handleRetry}
+          onGiveUpAi={handleGiveUpAi}
           mode={aiMode ? 'ai' : 'static'}
         />
+      )}
+
+      {fallbackNotice && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#c9a84c]/20 text-[#c9a84c] text-center max-w-[90vw]">
+          AI 暫時無法使用，已切換為預寫劇情，遊戲可以繼續
+        </div>
       )}
 
       {screen === 'event' && gameState && currentEvent && !gameState.ended && (

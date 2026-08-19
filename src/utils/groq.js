@@ -11,30 +11,50 @@ async function callGroq(prompt) {
   const key = getGroqKey();
   if (!key) throw new Error('請先設定 Groq API Key');
 
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.75,
-      max_tokens: 1500,
-    }),
-  });
+  let res;
+  try {
+    res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.75,
+        max_tokens: 1500,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') {
+      throw new Error('AI 回應逾時');
+    }
+    throw new Error('無法連線到 AI 服務');
+  }
 
   if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Groq 錯誤 ${res.status}: ${err.slice(0, 200)}`);
+    // 401/403 表示 key 有問題，值得讓玩家知道；其餘（429、5xx）不需要把上游原文丟給玩家
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Groq API Key 無效或已過期');
+    }
+    if (res.status === 429) {
+      throw new Error('AI 請求過於頻繁，請稍候');
+    }
+    throw new Error(`AI 服務暫時無法使用（${res.status}）`);
   }
 
   const data = await res.json();
-  const text = data.choices[0].message.content;
+  const text = data?.choices?.[0]?.message?.content;
+  if (!text) throw new Error('AI 回應格式錯誤');
   const match = text.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('AI 回應格式錯誤，請重試');
-  return JSON.parse(match[0]);
+  if (!match) throw new Error('AI 回應格式錯誤');
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    throw new Error('AI 回應格式錯誤');
+  }
 }
 
 export async function generateNextEvent({ faction, eraName, history, eventIndex }) {
